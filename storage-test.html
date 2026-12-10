@@ -1,0 +1,170 @@
+
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1.0">
+    <title>AI SYSTEM STORAGE TEST</title>
+    <style>
+        body {
+            font-family: sans-serif;
+            padding: 20px;
+            max-width: 600px;
+            margin: auto;
+        }
+        input, button {
+            font-size: 16px;
+            padding: 12px;
+            margin: 6px 0;
+            box-sizing: border-box;
+        }
+        input { width: 100%; }
+        button { cursor: pointer; }
+        #result {
+            padding: 15px;
+            background: #eeeeee;
+            overflow-wrap: anywhere;
+        }
+    </style>
+</head>
+<body>
+
+<h1>AI SYSTEM</h1>
+<h2>저장 및 백업 테스트</h2>
+
+<input id="data" placeholder="테스트 데이터 입력">
+
+<button onclick="saveData()">저장</button>
+<button onclick="loadData()">불러오기</button>
+<button onclick="deleteData()">삭제</button>
+
+<p id="result">저장 상태 확인</p>
+
+<hr>
+
+<button onclick="exportData()">JSON 백업</button>
+
+<p>JSON 파일 복원</p>
+<input type="file" id="backup"
+       accept=".json,application/json">
+
+<button onclick="importData()">복원 실행</button>
+
+<script>
+const KEY = "ai-system-sandbox-test-v1";
+
+function show(message) {
+    document.getElementById("result").textContent = message;
+}
+
+function saveData() {
+    const value = document.getElementById("data").value;
+
+    if (!value.trim()) {
+        show("데이터를 입력하세요.");
+        return;
+    }
+
+    try {
+        localStorage.setItem(KEY, value);
+        show("저장 완료: " + value);
+    } catch {
+        show("저장 실패");
+    }
+}
+
+function loadData() {
+    try {
+        const value = localStorage.getItem(KEY);
+        document.getElementById("data").value = value ?? "";
+        show(value === null
+            ? "저장된 데이터 없음"
+            : "불러오기 완료: " + value);
+    } catch {
+        show("불러오기 실패");
+    }
+}
+
+function deleteData() {
+    try {
+        localStorage.removeItem(KEY);
+        document.getElementById("data").value = "";
+        show("삭제 완료");
+    } catch {
+        show("삭제 실패");
+    }
+}
+
+function exportData() {
+    try {
+        const value = localStorage.getItem(KEY);
+
+        if (value === null) {
+            show("백업할 데이터 없음");
+            return;
+        }
+
+        const backup = {
+            version: 1,
+            data: value
+        };
+
+        const blob = new Blob(
+            [JSON.stringify(backup, null, 2)],
+            { type: "application/json" }
+        );
+
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+
+        link.href = url;
+        link.download = "ai-system-test-backup.json";
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+
+        show("백업 요청 완료. 파일 앱에서 확인하세요.");
+    } catch {
+        show("백업 실패");
+    }
+}
+
+async function importData() {
+    const file = document.getElementById("backup").files[0];
+
+    if (!file) {
+        show("백업 파일을 선택하세요.");
+        return;
+    }
+
+    try {
+        const backup = JSON.parse(await file.text());
+
+        if (!backup ||
+            backup.version !== 1 ||
+            typeof backup.data !== "string" ||
+            !backup.data.trim()) {
+            throw new Error("잘못된 백업 형식");
+        }
+
+        if (!confirm("기존 데이터를 덮어쓰겠습니까?")) {
+            show("복원 취소");
+            return;
+        }
+
+        localStorage.setItem(KEY, backup.data);
+        loadData();
+        show("복원 완료: " + backup.data);
+    } catch {
+        show("복원 실패: 잘못된 파일 또는 저장 오류");
+    }
+}
+
+loadData();
+</script>
+
+</body>
+</html>
